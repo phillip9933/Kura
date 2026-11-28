@@ -67,7 +67,6 @@ final class WalletUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         let name = "Library " + String(UUID().uuidString.prefix(8))
         verifyHomeNavigation(in: app)
-        verifyDiscardingSettings(in: app)
         let addMenu = app.buttons["wallet.addMenu"]
         addMenu.tap()
         for option in ["Add item", "Scan card", "Import passes", "Import encrypted item", "Receive secure transfer"] {
@@ -91,6 +90,7 @@ final class WalletUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         capture("wallet-portrait", app)
+        verifyDiscardingSettings(in: app)
         row.tap()
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -180,15 +180,19 @@ final class WalletUITests: XCTestCase {
         reveal(grid, in: app)
         let original = grid.value as? String
         XCTAssertNotNil(original)
-        grid.tap()
+        // The Form exposes the entire row as a switch. Activate its trailing switch control.
+        grid.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", original ?? ""), object: grid)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
 
         let back = app.buttons["wallet.settings.back"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
         let keep = app.buttons["Keep Editing"]
-        XCTAssertTrue(keep.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Save your changes to apply them."].exists)
+        let hasPrompt = keep.waitForExistence(timeout: 5)
         capture("settings-unsaved", app)
+        XCTAssertTrue(hasPrompt)
+        XCTAssertTrue(app.staticTexts["Save your changes to apply them."].exists)
         keep.tap()
         XCTAssertNotEqual(grid.value as? String, original)
 

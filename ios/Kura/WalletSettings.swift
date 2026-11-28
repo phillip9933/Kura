@@ -6,12 +6,23 @@ struct WalletSettings: View {
     @State private var original: WalletPreferences
     @State private var prefs: WalletPreferences
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var confirmExit = false
+    private enum SettingsNotice {
+        case unsavedChanges
+        case error(String)
+
+        var title: String {
+            switch self {
+            case .unsavedChanges: return "Unsaved changes"
+            case .error: return "Settings"
+            }
+        }
+    }
+
+    @State private var notice: SettingsNotice?
     @State private var submitting = false
     @State private var confirmPhone = false
     @State private var confirmErase = false
     @State private var renames: [CategoryChange] = []
-    @State private var error: String?
     @State private var authenticating = false
     private let token: UUID
 
@@ -60,19 +71,28 @@ struct WalletSettings: View {
             }
         }
         .accessibilityAction(.escape) { requestExit() }
-        .alert("Unsaved changes", isPresented: $confirmExit) {
-            Button("Save and Leave", action: saveAndLeave)
-            Button("Discard Changes", role: .destructive) { dismiss() }
-            Button("Keep Editing", role: .cancel) {}
-        } message: { Text("Save your changes to apply them.") }
-        .alert("Settings", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(error ?? "") }
+        .alert(notice?.title ?? "Settings", isPresented: Binding(
+            get: { notice != nil }, set: { if !$0 { notice = nil } }
+        ), presenting: notice) { notice in
+            switch notice {
+            case .unsavedChanges:
+                Button("Save and Leave", action: saveAndLeave)
+                Button("Discard Changes", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            case .error:
+                Button("OK", role: .cancel) {}
+            }
+        } message: { notice in
+            switch notice {
+            case .unsavedChanges: Text("Save your changes to apply them.")
+            case .error(let message): Text(message)
+            }
+        }
     }
 
     private func requestExit() {
-        guard !busy, !confirmExit else { return }
-        if hasChanges { confirmExit = true } else { dismiss() }
+        guard !busy, notice == nil else { return }
+        if hasChanges { notice = .unsavedChanges } else { dismiss() }
     }
 
     private func saveAndLeave() {
@@ -91,9 +111,9 @@ struct WalletSettings: View {
             } catch is CancellationError {
                 // Locking or replacing the wallet already removes the settings screen.
             } catch WalletError.recordChanged {
-                self.error = "The saved settings changed while you were editing. Reopen Settings to use the latest values."
+                notice = .error("The saved settings changed while you were editing. Reopen Settings to use the latest values.")
             } catch {
-                self.error = "Couldn’t save your changes. Check your settings and try again."
+                notice = .error("Couldn’t save your changes. Check your settings and try again.")
             }
         }
     }
@@ -112,7 +132,7 @@ struct WalletSettings: View {
                             authenticating = true
                             defer { authenticating = false }
                             do { try await wallet.changePasscodeOnly(!useBiometrics, generation: token) }
-                            catch is CancellationError {} catch { self.error = "The authentication preference was not changed." }
+                            catch is CancellationError {} catch { notice = .error("The authentication preference was not changed.") }
                         }
                     })).disabled(authenticating)
                 }
@@ -161,7 +181,7 @@ struct WalletSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Erase wallet", role: .destructive) { Task {
                 do { try await wallet.eraseWallet(generation: token) }
-                catch is CancellationError {} catch { self.error = "Kura could not finish erasing the wallet." }
+                catch is CancellationError {} catch { notice = .error("Kura could not finish erasing the wallet.") }
             } }
         } message: { Text("You must authenticate to continue. Backups saved to Files will remain available.") }
         .confirmationDialog("Use phone unlock only?", isPresented: $confirmPhone, titleVisibility: .visible) {
@@ -174,7 +194,7 @@ struct WalletSettings: View {
         Task {
             defer { authenticating = false }
             do { try await wallet.changePhoneUnlock(enabled, generation: token) }
-            catch is CancellationError {} catch { self.error = "The unlock method was not changed." }
+            catch is CancellationError {} catch { notice = .error("The unlock method was not changed.") }
         }
     }
 }
