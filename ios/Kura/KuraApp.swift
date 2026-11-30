@@ -24,6 +24,7 @@ struct KuraApp: App {
                             if PhoneUnlock.enabled || (PasscodeUnlock.enabled && wallet.unlockMessage != nil) { Button("Use app authentication") { wallet.unlock(requirePrompt: true) } }
                             if let message = wallet.unlockMessage { Text(message) }
                             Button("Unlock wallet") { wallet.unlock() }.buttonStyle(.borderedProminent)
+                            PrivacyPolicyLink()
                         }
                     }
                     .padding()
@@ -48,5 +49,12 @@ struct KuraApp: App {
                 wallet.lock()
             }
         }
+    }
+}
+
+struct PrivacyPolicyLink: View {
+    var body: some View {
+        Link("Privacy Policy", destination: URL(string: "https://raw.githubusercontent.com/phillip9933/Kura/refs/heads/main/PRIVACY.MD")!)
+            .accessibilityIdentifier("kura.privacyPolicy")
     }
 }

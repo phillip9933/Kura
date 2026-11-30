@@ -16,6 +16,9 @@ final class WalletUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         assertLocked(app)
+        let policy = app.descendants(matching: .any).matching(identifier: "kura.privacyPolicy").firstMatch
+        XCTAssertEqual(policy.label, "Privacy Policy")
+        XCTAssertTrue(policy.isHittable)
         XCUIDevice.shared.press(.home)
         app.activate()
         assertLocked(app)

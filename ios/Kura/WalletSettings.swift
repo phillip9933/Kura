@@ -170,6 +170,7 @@ struct WalletSettings: View {
             }
             Section("About") {
                 LabeledContent("Kura for iPhone", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                PrivacyPolicyLink()
                 Link("Source and issue tracker", destination: URL(string: "https://github.com/phillip9933/Kura")!)
                 NavigationLink("Open-source notices") { LicenseView() }
             }
