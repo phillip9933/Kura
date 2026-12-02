@@ -3,8 +3,7 @@
 Kura (蔵) stores cards, passes and identity documents in an encrypted, offline Android wallet.
 
 <a href="https://github.com/phillip9933/Kura/releases/tag/v2.2.0"><img src="docs/badges/github-releases.svg" alt="Download Kura 2.2.0 for Android from GitHub Releases" height="40"></a>
-
-[Join the Android beta on Google Play](#join-the-android-beta-on-google-play)
+<a href="#join-the-android-beta-on-google-play"><img src="docs/badges/google-play-beta.svg" alt="How to join the Google Play beta" height="40"></a>
 
 **Support:** [Buy me a coffee](https://buymeacoffee.com/phillip9933) · [GitHub Sponsors](https://github.com/sponsors/phillip9933)
 
