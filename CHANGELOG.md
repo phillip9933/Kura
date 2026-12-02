@@ -34,6 +34,14 @@
 - See `SHA256SUMS.txt` for download integrity and `release-validation.json` for verification scopes and limitations. APK certificate SHA-256: `1e19598265c5c5920639da46261944463f8ec65793fe0dbd362a558599c6dfd1`.
 - OCR suggestions and photo-quality guidance can be inaccurate; review the image and details before saving.
 
+### Join the Android beta on Google Play
+
+1. Join the [Rogers Works App Testing group](https://groups.google.com/g/kura-best-testers) with the Google account you use for Google Play on your phone.
+2. With the same account, open [Kura’s tester enrollment page](https://play.google.com/apps/testing/app.kura.wallet.play) and select **Become a tester**.
+3. On your Android phone, follow the Google Play download link on the enrollment page and install Kura.
+
+If you already use the GitHub APK, you can keep both apps installed. Each has its own wallet. To move your data, create an encrypted backup in the GitHub app and restore it in the Play app. A full restore replaces the wallet in the Play app. Keep the original app and backup until you check the restored wallet.
+
 ## 2.2.0-beta.3 — November 6, 2026
 
 - Keep update buttons and dialogs off the startup/loading background; show them after opening finishes or on the settled lock screen.

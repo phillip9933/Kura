@@ -4,6 +4,8 @@ Kura (蔵) stores cards, passes and identity documents in an encrypted, offline 
 
 <a href="https://github.com/phillip9933/Kura/releases/tag/v2.2.0"><img src="docs/badges/github-releases.svg" alt="Download Kura 2.2.0 for Android from GitHub Releases" height="40"></a>
 
+[Join the Android beta on Google Play](#join-the-android-beta-on-google-play)
+
 **Support:** [Buy me a coffee](https://buymeacoffee.com/phillip9933) · [GitHub Sponsors](https://github.com/sponsors/phillip9933)
 
 ## Features
@@ -29,6 +31,14 @@ The native iPhone app supports cards, passes and IDs, scanning, local media and 
 ## Install and use
 
 Download the Android APK from [Kura 2.2.0](https://github.com/phillip9933/Kura/releases/tag/v2.2.0). It requires Android 8.0 (API 26) or later and an arm64-v8a or x86_64 device. The older 2.1 APK and the default offline source build retain Android 7.0 (API 24) support. All builds require a secure device lock and supported hardware-backed key storage.
+
+### Join the Android beta on Google Play
+
+1. Join the [Rogers Works App Testing group](https://groups.google.com/g/kura-best-testers) with the Google account you use for Google Play on your phone.
+2. With the same account, open [Kura’s tester enrollment page](https://play.google.com/apps/testing/app.kura.wallet.play) and select **Become a tester**.
+3. On your Android phone, follow the Google Play download link on the enrollment page and install Kura.
+
+If you already use the GitHub APK, you can keep both apps installed. Each has its own wallet. To move your data, create an encrypted backup in the GitHub app and restore it in the Play app. A full restore replaces the wallet in the Play app. Keep the original app and backup until you check the restored wallet.
 
 ### Optional card scanning
 
