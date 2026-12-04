@@ -1,5 +1,31 @@
 # Release tooling
 
+## Coordinate the APK, Google Play and iPhone releases
+
+The public version comes from [release.xcconfig](../release.xcconfig).
+Change its three-part version once in a release pull request. Keep the
+Android version code and the iPhone build number separate. Increment each
+when its distribution service needs a new build. Check the highest uploaded
+code in Play Console, including draft tracks. See the
+[Play candidate guide](PLAY_CANDIDATE.md) and [TestFlight guide](../ios/TESTFLIGHT.md).
+
+1. Include the current direct APK, Play, and iPhone source changes in the
+   candidate. Record the commit and the public version. If an APK already
+   exists for that version, verify its embedded version and retain its original
+   identity and checksum.
+2. Run the unsigned APK, Play bundle, iPhone archive, and simulator checks on
+   the release commit. The packaging checks compare the version inside each
+   artifact with the shared file. Review the test and security results before
+   signing. Keep the package identifiers and signing identities for each channel.
+3. Sign and upload the verified store builds. Check the public version and the
+   platform build number in each console. Use the existing Google Play test
+   track for beta releases. For Apple, select **Manually release this version**
+   and verify that the setting is saved when you select a replacement build.
+   A TestFlight upload alone does not replace an App Review submission.
+4. Record each store's review state and verify the listing after the owner
+   authorizes publication. Store approval and public availability can occur at
+   different times.
+
 ## Android 2.2.0 / 123 — published 7 November 2026
 
 [Kura 2.2.0](https://github.com/phillip9933/Kura/releases/tag/v2.2.0) is the
@@ -123,7 +149,7 @@ Stable-readiness follow-up remains **Beta**. The protected SystemUI event-delive
 
 ## Kura 2.1
 
-Version **2.1.0**, code **119**, is the optimization release, originally published with a signed APK and Android App Bundle on [GitHub Releases](https://github.com/phillip9933/Kura/releases/tag/v2.1.0). The owner retired AAB downloads on 6 November 2026. Current and future GitHub releases provide APKs only; no Google Play submission is planned. Historical validation records are preserved.
+Version **2.1.0**, code **119**, is the optimization release, originally published with a signed APK and Android App Bundle on [GitHub Releases](https://github.com/phillip9933/Kura/releases/tag/v2.1.0). The owner retired AAB downloads on 6 November 2026. GitHub releases provide APKs only. At that time there was no separate Play candidate process. Historical validation records are preserved.
 
 Release identity is `app.kura.wallet`; debug is `app.kura.wallet.prototype`. Preserve the signing identity, native Keystore aliases and storage contracts. Historical backup support is documented in [Backup and migration](BACKUP_AND_MIGRATION.md), rather than in the public release notes.
 
@@ -157,7 +183,7 @@ The expected certificate above was verified against the existing public GitHub A
 
 - The [F-Droid guide](FDROID.md) identifies the native source tag, root build and required toolchain. Its external build-server/source-policy checks are not replaced by GitHub CI.
 - Store descriptions, release notes and five fictional-data screenshots are in `fastlane/metadata/android/en-US/`.
-- Google Play publishing is retired; no AAB or Play Console handoff is part of this release process.
+- GitHub releases remain APK-only. The separate [Google Play candidate process](PLAY_CANDIDATE.md) does not upload to Play Console.
 - Remaining hardware/platform validation limits are in [Testing](TESTING.md) and [Security review](SECURITY_REVIEW.md). No independent security certification or exhaustive physical-device coverage is claimed.
 
 GitHub APK/AAB publication and the 2.0 tag were explicitly authorized on September 29, 2026; the 2.1.0 optimization release was authorized on October 3. Store-console submission requires account access and a separate execution step. Pre-2.0 GitHub installer assets were withdrawn; historical tags and source archives remain.

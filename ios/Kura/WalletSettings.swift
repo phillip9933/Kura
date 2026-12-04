@@ -3,21 +3,122 @@ import SwiftUI
 struct WalletSettings: View {
     @ObservedObject var wallet: WalletSession
     @Environment(\.dismiss) private var dismiss
+    @State private var original: WalletPreferences
     @State private var prefs: WalletPreferences
+    @Environment(\.layoutDirection) private var layoutDirection
+    private enum SettingsNotice {
+        case unsavedChanges
+        case error(String)
+
+        var title: String {
+            switch self {
+            case .unsavedChanges: return "Unsaved changes"
+            case .error: return "Settings"
+            }
+        }
+    }
+
+    @State private var notice: SettingsNotice?
+    @State private var submitting = false
     @State private var confirmPhone = false
     @State private var confirmErase = false
     @State private var renames: [CategoryChange] = []
-    @State private var error: String?
     @State private var authenticating = false
     private let token: UUID
 
     init(wallet: WalletSession) {
         self.wallet = wallet
         token = wallet.generation
+        _original = State(initialValue: wallet.snapshot.preferences)
         _prefs = State(initialValue: wallet.snapshot.preferences)
     }
 
+    private var hasChanges: Bool { !prefs.hasSameSettings(as: original) || !renames.isEmpty }
+    private var busy: Bool { submitting || wallet.saving || authenticating }
+
     var body: some View {
+        // Subpage Back menus stay inside Settings. Only the root can close a pending draft.
+        NavigationStack {
+            if wallet.phase == .unlocked && wallet.generation == token {
+                settingsRoot
+            }
+        }
+        .interactiveDismissDisabled()
+    }
+
+    private var settingsRoot: some View {
+        GeometryReader { geometry in
+            settingsForm
+                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+                    let fromLeading = layoutDirection == .leftToRight ? drag.startLocation.x : geometry.size.width - drag.startLocation.x
+                    let inward = layoutDirection == .leftToRight ? drag.translation.width : -drag.translation.width
+                    if fromLeading <= 24 && inward > 48 && inward > abs(drag.translation.height) * 2 {
+                        requestExit()
+                    }
+                })
+        }
+        .navigationTitle("Settings")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button(action: requestExit) { Label("Back", systemImage: "chevron.backward") }
+                    .accessibilityIdentifier("wallet.settings.back")
+                    .disabled(busy)
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button("Save", action: saveAndLeave)
+                    .accessibilityIdentifier("wallet.settings.save")
+                    .disabled(busy)
+            }
+        }
+        .accessibilityAction(.escape) { requestExit() }
+        .alert(notice?.title ?? "Settings", isPresented: Binding(
+            get: { notice != nil }, set: { if !$0 { notice = nil } }
+        ), presenting: notice) { notice in
+            switch notice {
+            case .unsavedChanges:
+                Button("Save and Leave", action: saveAndLeave)
+                Button("Discard Changes", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            case .error:
+                Button("OK", role: .cancel) {}
+            }
+        } message: { notice in
+            switch notice {
+            case .unsavedChanges: Text("Save your changes to apply them.")
+            case .error(let message): Text(message)
+            }
+        }
+    }
+
+    private func requestExit() {
+        guard !busy, notice == nil else { return }
+        if hasChanges { notice = .unsavedChanges } else { dismiss() }
+    }
+
+    private func saveAndLeave() {
+        guard !busy else { return }
+        guard hasChanges else { dismiss(); return }
+        var updated = prefs
+        updated.currency = updated.currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        submitting = true
+        Task { @MainActor in
+            defer { submitting = false }
+            do {
+                try updated.validate()
+                try await wallet.preferences(updated, generation: token, renames: renames, replacing: original)
+                guard wallet.generation == token, wallet.phase == .unlocked else { return }
+                dismiss()
+            } catch is CancellationError {
+                // Locking or replacing the wallet already removes the settings screen.
+            } catch WalletError.recordChanged {
+                notice = .error("The saved settings changed while you were editing. Reopen Settings to use the latest values.")
+            } catch {
+                notice = .error("Couldn’t save your changes. Check your settings and try again.")
+            }
+        }
+    }
+
+    private var settingsForm: some View {
         Form {
             Section("Data and security") {
                 NavigationLink("Archive") { WalletArchive(wallet: wallet) }
@@ -31,7 +132,7 @@ struct WalletSettings: View {
                             authenticating = true
                             defer { authenticating = false }
                             do { try await wallet.changePasscodeOnly(!useBiometrics, generation: token) }
-                            catch is CancellationError {} catch { self.error = "The authentication preference was not changed." }
+                            catch is CancellationError {} catch { notice = .error("The authentication preference was not changed.") }
                         }
                     })).disabled(authenticating)
                 }
@@ -69,31 +170,19 @@ struct WalletSettings: View {
             }
             Section("About") {
                 LabeledContent("Kura for iPhone", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                PrivacyPolicyLink()
                 Link("Source and issue tracker", destination: URL(string: "https://github.com/phillip9933/Kura")!)
                 NavigationLink("Open-source notices") { LicenseView() }
             }
             Section {
                 Button("Erase local wallet", role: .destructive) { confirmErase = true }
             }
-            if let error { Text(error) }
-        }.navigationTitle("Settings").disabled(wallet.saving)
-        .toolbar {
-            Button("Save") {
-                Task {
-                    do {
-                        prefs.currency = prefs.currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-                        try prefs.validate()
-                        try await wallet.preferences(prefs, generation: token, renames: renames)
-                        dismiss()
-                    } catch is CancellationError {} catch { self.error = "Check your settings and try again." }
-                }
-            }.accessibilityIdentifier("wallet.settings.save")
-        }
+        }.disabled(busy)
         .alert("Erase this wallet and its local recovery copies?", isPresented: $confirmErase) {
             Button("Cancel", role: .cancel) {}
             Button("Erase wallet", role: .destructive) { Task {
                 do { try await wallet.eraseWallet(generation: token) }
-                catch is CancellationError {} catch { self.error = "Kura could not finish erasing the wallet." }
+                catch is CancellationError {} catch { notice = .error("Kura could not finish erasing the wallet.") }
             } }
         } message: { Text("You must authenticate to continue. Backups saved to Files will remain available.") }
         .confirmationDialog("Use phone unlock only?", isPresented: $confirmPhone, titleVisibility: .visible) {
@@ -106,7 +195,7 @@ struct WalletSettings: View {
         Task {
             defer { authenticating = false }
             do { try await wallet.changePhoneUnlock(enabled, generation: token) }
-            catch is CancellationError {} catch { self.error = "The unlock method was not changed." }
+            catch is CancellationError {} catch { notice = .error("The unlock method was not changed.") }
         }
     }
 }

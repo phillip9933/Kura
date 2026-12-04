@@ -21,7 +21,10 @@ ET.register_namespace("android", ANDROID[1:-1])
 
 
 def manifest(*, direct_updates=False):
-    document = ET.Element("manifest", {"package": "app.kura.wallet"})
+    document = ET.Element("manifest", {
+        "package": "app.kura.wallet",
+        ANDROID + "versionName": "1.2.3",
+    })
     ET.SubElement(document, "uses-sdk", {
         ANDROID + "minSdkVersion": "26" if direct_updates else "24",
         ANDROID + "targetSdkVersion": "36",
@@ -79,6 +82,8 @@ class PackagedManifestTest(unittest.TestCase):
         tools = self.checkout / "tools"
         tools.mkdir(parents=True)
         shutil.copyfile(self.verifier, tools / "verify-native-packaging.py")
+        shutil.copyfile(Path(__file__).resolve().parents[1] / "release_version.py", tools / "release_version.py")
+        (self.checkout / "release.xcconfig").write_text("MARKETING_VERSION = 1.2.3\n", encoding="utf-8")
         self.local_manifest = self.checkout / (
             "app/build/intermediates/merged_manifests/release/"
             "processReleaseManifest/AndroidManifest.xml")
@@ -117,6 +122,13 @@ class PackagedManifestTest(unittest.TestCase):
 
     def test_safe_apk_does_not_need_a_checkout_manifest(self):
         self.assert_accepted(self.verify(manifest(), None))
+
+    def test_rejects_apk_with_a_different_public_version(self):
+        packaged = manifest()
+        packaged.set(ANDROID + "versionName", "1.2.2")
+        result = self.verify(packaged, manifest())
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("Expected APK version 1.2.3, got 1.2.2", result.stderr)
 
     def test_unsafe_checkout_manifest_cannot_reject_safe_apk(self):
         local = manifest()

@@ -1,0 +1,4 @@
+#include "../release.xcconfig"
+
+KURA_BUILD_NUMBER = 6
+CURRENT_PROJECT_VERSION = $(KURA_BUILD_NUMBER)

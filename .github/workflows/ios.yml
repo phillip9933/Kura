@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'ios/**'
+      - 'release.xcconfig'
+      - 'tools/release_version.py'
       - 'shared/test-fixtures/**'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
@@ -29,10 +31,18 @@ jobs:
           device=$(xcrun simctl list devices available --json | jq -er '
             [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
              | select(.name | startswith("iPhone"))][0].udid // empty')
+          # Enroll the disposable simulator before the first app or test asks LocalAuthentication for a policy.
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           xcodebuild -project ios/Kura.xcodeproj -scheme Kura \
             -destination "platform=iOS Simulator,id=$device" \
             -derivedDataPath "$RUNNER_TEMP/KuraDerivedData" \
             -parallel-testing-enabled NO build-for-testing
+          simulator_plist="$RUNNER_TEMP/KuraDerivedData/Build/Products/Debug-iphonesimulator/Kura.app/Info.plist"
+          expected_version=$(python3 tools/release_version.py)
+          actual_version=$(plutil -extract CFBundleShortVersionString raw -o - "$simulator_plist")
+          test "$actual_version" = "$expected_version"
           # Keep the generated run file in place so __TESTROOT__ still resolves.
           runs=("$RUNNER_TEMP/KuraDerivedData/Build/Products/"*.xctestrun)
           test "${#runs[@]}" = 1 && test -f "${runs[0]}"
@@ -63,7 +73,6 @@ jobs:
           privacy_help=$(xcrun simctl help privacy 2>&1 || true)
           face_service=$(awk 'tolower($1) ~ /^face[-_]?id$/ {print $1; exit}' <<< "$privacy_help")
           if [[ -n "$face_service" ]]; then
-            xcrun simctl bootstatus "$device" -b
             app="$RUNNER_TEMP/KuraDerivedData/Build/Products/Debug-iphonesimulator/Kura.app"
             xcrun simctl install "$device" "$app"
             bundle=$(plutil -extract CFBundleIdentifier raw -o - "$app/Info.plist")
@@ -114,7 +123,7 @@ jobs:
           manifest = attachments / "manifest.json"
           if not manifest.exists():
               raise SystemExit(0)
-          names = ["lock-large-text", "wallet-portrait", "item-landscape", "wallet-large-text", "auth-prompt-failure"]
+          names = ["lock-large-text", "wallet-portrait", "item-landscape", "wallet-large-text", "settings-unsaved", "auth-prompt-failure"]
           for suite in json.loads(manifest.read_text()):
               identifier = suite.get("testIdentifier", "").split("/")
               if len(identifier) < 2 or identifier[-2].split(".")[-1] != "WalletUITests":

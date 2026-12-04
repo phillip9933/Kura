@@ -16,6 +16,9 @@ final class WalletUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         assertLocked(app)
+        let policy = app.descendants(matching: .any).matching(identifier: "kura.privacyPolicy").firstMatch
+        XCTAssertEqual(policy.label, "Privacy Policy")
+        XCTAssertTrue(policy.isHittable)
         XCUIDevice.shared.press(.home)
         app.activate()
         assertLocked(app)
@@ -62,7 +65,7 @@ final class WalletUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        try unlockWithBiometrics(app)
+        try unlockSimulatorWallet(app)
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
         let name = "Library " + String(UUID().uuidString.prefix(8))
@@ -90,6 +93,7 @@ final class WalletUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         capture("wallet-portrait", app)
+        verifyDiscardingSettings(in: app)
         row.tap()
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -102,12 +106,12 @@ final class WalletUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove from favorites"].waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        setWalletAppearance("Dark", in: app)
+        setWalletAppearance("Dark", saveOnExit: true, in: app)
         app.terminate()
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         assertLocked(app)
-        try unlockWithBiometrics(app)
+        try unlockSimulatorWallet(app)
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         XCTAssertTrue(row.isHittable)
         capture("wallet-large-text", app, verifyDarkBackground: true)
@@ -149,6 +153,9 @@ final class WalletUITests: XCTestCase {
 
         let categories = app.buttons["wallet.categories"]
         XCTAssertTrue(categories.waitForExistence(timeout: 5))
+        let sectionButton = app.buttons["wallet.section.Cards"]
+        XCTAssertGreaterThanOrEqual(categories.frame.minY - add.frame.maxY, 16)
+        XCTAssertGreaterThanOrEqual(sectionButton.frame.minY - categories.frame.maxY, 8)
         for name in ["Library", "All categories"] {
             categories.tap()
             let option = app.buttons[name]
@@ -169,7 +176,45 @@ final class WalletUITests: XCTestCase {
     }
 
     @MainActor
-    private func setWalletAppearance(_ choice: String, in app: XCUIApplication) {
+    private func verifyDiscardingSettings(in app: XCUIApplication) {
+        let settings = app.buttons["wallet.settings"]
+        settings.tap()
+        let grid = app.switches["Grid view"]
+        reveal(grid, in: app)
+        let original = grid.value as? String
+        XCTAssertNotNil(original)
+        // The Form exposes the entire row as a switch. Activate its trailing switch control.
+        grid.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", original ?? ""), object: grid)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+
+        let back = app.buttons["wallet.settings.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        let keep = app.buttons["Keep Editing"]
+        let hasPrompt = keep.waitForExistence(timeout: 5)
+        capture("settings-unsaved", app)
+        XCTAssertTrue(hasPrompt)
+        XCTAssertTrue(app.staticTexts["Save your changes to apply them."].exists)
+        keep.tap()
+        XCTAssertNotEqual(grid.value as? String, original)
+
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
+        edge.press(forDuration: 0.1, thenDragTo: center)
+        let discard = app.buttons["Discard Changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(app.navigationBars["Cards"].waitForExistence(timeout: 5))
+        settings.tap()
+        reveal(grid, in: app)
+        XCTAssertEqual(grid.value as? String, original)
+        app.buttons["wallet.settings.back"].tap()
+        XCTAssertTrue(app.navigationBars["Cards"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func setWalletAppearance(_ choice: String, saveOnExit: Bool = false, in app: XCUIApplication) {
         let settings = app.descendants(matching: .any).matching(identifier: "wallet.settings").firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
@@ -180,26 +225,38 @@ final class WalletUITests: XCTestCase {
         let option = app.descendants(matching: .any).matching(identifier: "wallet.appearance." + choice).firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 5))
         option.tap()
-        let save = app.descendants(matching: .any).matching(identifier: "wallet.settings.save").firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        save.tap()
+        if saveOnExit {
+            let back = app.buttons["wallet.settings.back"]
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            back.tap()
+            let save = app.buttons["Save and Leave"]
+            XCTAssertTrue(save.waitForExistence(timeout: 5))
+            save.tap()
+        } else {
+            app.buttons["wallet.settings.save"].tap()
+        }
         XCTAssertTrue(app.navigationBars["Cards"].waitForExistence(timeout: 8))
     }
 
     @MainActor
-    private func unlockWithBiometrics(_ app: XCUIApplication) throws {
+    private func unlockSimulatorWallet(_ app: XCUIApplication) throws {
         let unlock = app.buttons["Unlock wallet"]
         XCTAssertTrue(unlock.waitForExistence(timeout: 5))
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let coreAuth = XCUIApplication(bundleIdentifier: "com.apple.CoreAuthUI")
         let hosts = [app, springboard, coreAuth]
         unlock.tap()
+        var enteredPasscode = false
         let deadline = Date().addingTimeInterval(35)
         let cards = app.navigationBars["Cards"]
         let opening = app.descendants(matching: .any).matching(identifier: "Unlocking wallet").firstMatch
         while Date() < deadline {
             if cards.exists { return }
             if approveFaceID(in: hosts, coreAuth: coreAuth) { continue }
+            if !enteredPasscode && enterSimulatorPasscodeIfRequested(in: coreAuth) {
+                enteredPasscode = true
+                continue
+            }
             if app.staticTexts["Set a device passcode in Settings to use Kura."].exists {
                 throw XCTSkip("This simulator reports LAError.passcodeNotSet. The unlocked journey requires device-owner authentication and a passcode-protected Keychain.")
             }
@@ -217,6 +274,19 @@ final class WalletUITests: XCTestCase {
         let bar = app.navigationBars.firstMatch
         capture("auth-prompt-failure", app)
         XCTFail("Wallet did not open. Shield: \(shielded) (background: \(background), captured: \(captured)), lock: \(unlock.exists), opening: \(opening.exists), navigation: \(bar.exists ? bar.label : "absent"), Kura state: \(app.state.rawValue), CoreAuthUI state: \(coreAuth.state.rawValue), SpringBoard alerts: \(springboard.alerts.count).")
+    }
+
+    @MainActor
+    private func enterSimulatorPasscodeIfRequested(in coreAuth: XCUIApplication) -> Bool {
+        // Some simulator runtimes present the native device-owner passcode field instead of Face ID.
+        guard coreAuth.state == .runningForeground else { return false }
+        let title = NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "iPhone Passcode", "Kura")
+        guard coreAuth.staticTexts.matching(title).firstMatch.exists else { return false }
+        let passcode = coreAuth.secureTextFields.firstMatch
+        guard passcode.exists, passcode.isHittable else { return false }
+        passcode.tap()
+        passcode.typeText("482619\n")
+        return true
     }
 
     @MainActor

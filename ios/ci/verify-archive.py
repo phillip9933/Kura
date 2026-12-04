@@ -25,7 +25,9 @@ def main(archive, bundle_id, build_number):
     metadata = read_plist(archive / "Info.plist")
     app = archive / "Products" / metadata["ApplicationProperties"]["ApplicationPath"]
     info = read_plist(app / "Info.plist")
+    version_reader = Path(__file__).resolve().parents[2] / "tools" / "release_version.py"
     for key, expected in {
+        "CFBundleShortVersionString": output(sys.executable, version_reader),
         "CFBundleIdentifier": bundle_id,
         "CFBundleVersion": build_number,
         "CFBundlePackageType": "APPL",
@@ -36,7 +38,6 @@ def main(archive, bundle_id, build_number):
         require(info.get(key) == expected, f"Unexpected {key}: {info.get(key)!r}")
     require(re.fullmatch(r"16(?:\.0){0,2}", info.get("MinimumOSVersion", "")),
             "Expected the supported minimum of iOS 16")
-    require(info.get("CFBundleShortVersionString"), "Missing marketing version")
     sdk = re.fullmatch(r"iphoneos(\d+)(?:\.\d+)*", info.get("DTSDKName", ""))
     require(sdk and int(sdk[1]) >= 26 and int(info["DTXcode"]) >= 2600,
             "Expected Xcode 26 or later and iOS 26 SDK or later")
