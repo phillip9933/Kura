@@ -1,3 +1,4 @@
+from functools import partial
 import runpy
 import tempfile
 import unittest
@@ -5,8 +6,9 @@ import zipfile
 from pathlib import Path
 
 CHECKS = runpy.run_path(str(Path(__file__).resolve().parents[1] / "verify-play-bundle.py"))
+verify_manifest = partial(CHECKS["verify_manifest"], expected_version_name="1.2.3")
 MANIFEST = """<manifest package="app.kura.wallet.play"
-    xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="123">
+    xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="123" android:versionName="1.2.3">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <application android:allowBackup="false" android:usesCleartextTraffic="false">
         <provider android:authorities="app.kura.wallet.play.files" android:exported="false"/>
@@ -17,14 +19,14 @@ MANIFEST = """<manifest package="app.kura.wallet.play"
 
 class PlayBundleVerifierTest(unittest.TestCase):
     def test_accepts_offline_manifest(self):
-        CHECKS["verify_manifest"](MANIFEST)
+        verify_manifest(MANIFEST)
 
     def test_rejects_update_permissions_in_both_manifest_forms(self):
         for tag in ("uses-permission", "uses-permission-sdk-23"):
             for permission in ("INTERNET", "ACCESS_NETWORK_STATE", "REQUEST_INSTALL_PACKAGES"):
                 with self.subTest(tag=tag, permission=permission), self.assertRaisesRegex(ValueError, permission):
                     entry = f'<{tag} android:name="android.permission.{permission}"/>'
-                    CHECKS["verify_manifest"](MANIFEST.replace("<uses-sdk ", entry + "<uses-sdk "))
+                    verify_manifest(MANIFEST.replace("<uses-sdk ", entry + "<uses-sdk "))
 
     def test_rejects_updater_components(self):
         for replacement in (
@@ -32,11 +34,11 @@ class PlayBundleVerifierTest(unittest.TestCase):
             '<application android:debuggable="true"',
         ):
             with self.subTest(replacement=replacement), self.assertRaises(ValueError):
-                CHECKS["verify_manifest"](MANIFEST.replace("<application", replacement))
+                verify_manifest(MANIFEST.replace("<application", replacement))
         provider = '<provider android:authorities="app.kura.wallet.android-updates"/>'
         xml = MANIFEST.replace("</application>", provider + "</application>")
         with self.assertRaisesRegex(ValueError, "updater provider"):
-            CHECKS["verify_manifest"](xml)
+            verify_manifest(xml)
 
     def test_rejects_non_play_identity_and_target(self):
         for replacement in (
@@ -45,17 +47,23 @@ class PlayBundleVerifierTest(unittest.TestCase):
             MANIFEST.replace('targetSdkVersion="36"', 'targetSdkVersion="35"'),
         ):
             with self.subTest(replacement=replacement), self.assertRaises(ValueError):
-                CHECKS["verify_manifest"](replacement)
+                verify_manifest(replacement)
 
     def test_provider_authorities_stay_separate_from_github(self):
         for authority in ("app.kura.wallet.files", "app.kura.wallet.play.wrong"):
             with self.subTest(authority=authority), self.assertRaises(ValueError):
-                CHECKS["verify_manifest"](MANIFEST.replace("app.kura.wallet.play.files", authority))
+                verify_manifest(MANIFEST.replace("app.kura.wallet.play.files", authority))
+
+    def test_requires_the_shared_release_version(self):
+        for version in ('android:versionName="1.2.2"', 'android:versionName="1.2.3-dev"', ''):
+            xml = MANIFEST.replace('android:versionName="1.2.3"', version)
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "Expected Play version"):
+                verify_manifest(xml)
 
     def test_checks_an_expected_version_code(self):
-        CHECKS["verify_manifest"](MANIFEST, expected_version_code=123)
+        verify_manifest(MANIFEST, expected_version_code=123)
         with self.assertRaisesRegex(ValueError, "Expected version code 124"):
-            CHECKS["verify_manifest"](MANIFEST, expected_version_code=124)
+            verify_manifest(MANIFEST, expected_version_code=124)
 
     def test_requires_16k_alignment(self):
         CHECKS["verify_alignment"]('{"alignment": "PAGE_ALIGNMENT_16K"}')

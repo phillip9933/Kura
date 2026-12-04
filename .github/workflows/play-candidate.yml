@@ -12,6 +12,8 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - 'gradlew'
+      - 'release.xcconfig'
+      - 'tools/release_version.py'
       - 'third_party/card-scanner/**'
       - 'tools/verify-native-packaging.py'
       - 'tools/verify-play-bundle.py'

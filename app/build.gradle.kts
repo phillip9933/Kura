@@ -7,7 +7,13 @@ val playDistribution = providers.gradleProperty("playDistribution").orNull == "t
 require(!playDistribution || (cardScanner && !directUpdates)) {
     "playDistribution requires the offline scanner build (cardScanner=true, directUpdates=false)"
 }
-val androidVersionCode = 123
+val releaseConfig = providers.fileContents(rootProject.layout.projectDirectory.file("release.xcconfig")).asText.get()
+val versionComponent = "(?:0|[1-9][0-9]*)"
+val versionAssignment = Regex("""MARKETING_VERSION[ \t]*=[ \t]*($versionComponent\.$versionComponent\.$versionComponent)""")
+val releaseVersion = requireNotNull(versionAssignment.matchEntire(releaseConfig.trim())) {
+    "Expected MARKETING_VERSION = x.y.z in release.xcconfig"
+}.groupValues[1]
+val androidVersionCode = 124
 val playVersionCode = providers.gradleProperty("playVersionCode").orNull?.let { value ->
     require(playDistribution) { "playVersionCode requires playDistribution=true" }
     val code = value.toIntOrNull()
@@ -18,7 +24,7 @@ val playVersionCode = providers.gradleProperty("playVersionCode").orNull?.let { 
     code
 }
 android { namespace = "app.kura.nativeapp"; compileSdk { version = release(37) { minorApiLevel = 0 } }
- defaultConfig { applicationId = if (playDistribution) "app.kura.wallet.play" else "app.kura.wallet"; minSdk = if (directUpdates || cardScanner) 26 else 24; targetSdk = 36; versionCode = playVersionCode ?: androidVersionCode; versionName = "2.2.0"
+ defaultConfig { applicationId = if (playDistribution) "app.kura.wallet.play" else "app.kura.wallet"; minSdk = if (directUpdates || cardScanner) 26 else 24; targetSdk = 36; versionCode = playVersionCode ?: androidVersionCode; versionName = releaseVersion
 
  if (cardScanner) ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
  testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }

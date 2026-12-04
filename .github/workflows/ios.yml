@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'ios/**'
+      - 'release.xcconfig'
+      - 'tools/release_version.py'
       - 'shared/test-fixtures/**'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
@@ -37,6 +39,10 @@ jobs:
             -destination "platform=iOS Simulator,id=$device" \
             -derivedDataPath "$RUNNER_TEMP/KuraDerivedData" \
             -parallel-testing-enabled NO build-for-testing
+          simulator_plist="$RUNNER_TEMP/KuraDerivedData/Build/Products/Debug-iphonesimulator/Kura.app/Info.plist"
+          expected_version=$(python3 tools/release_version.py)
+          actual_version=$(plutil -extract CFBundleShortVersionString raw -o - "$simulator_plist")
+          test "$actual_version" = "$expected_version"
           # Keep the generated run file in place so __TESTROOT__ still resolves.
           runs=("$RUNNER_TEMP/KuraDerivedData/Build/Products/"*.xctestrun)
           test "${#runs[@]}" = 1 && test -f "${runs[0]}"

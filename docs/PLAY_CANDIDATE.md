@@ -41,6 +41,9 @@ both automatic-backup folders until you verify the restore. Choose a different
 automatic-backup folder in each app. Run an automatic backup and check that
 each app writes to its own folder without removing files from the other.
 
+The APK and AAB checks read the public version from the root `release.xcconfig`.
+Both checks compare that number with the version name inside the package.
+
 ## Before upload
 
 Confirm that Play Console accepts `app.kura.wallet.play` for the new entry.

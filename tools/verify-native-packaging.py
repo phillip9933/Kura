@@ -1,6 +1,7 @@
 """Verify native ELF load alignment and APK permissions without installing release."""
 import argparse, struct, zipfile, subprocess, pathlib, os, shutil
 import xml.etree.ElementTree as ET
+from release_version import read_version
 root = pathlib.Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--apk", type=pathlib.Path, default=root / "app/build/outputs/apk/release/app-release-unsigned.apk")
@@ -44,6 +45,11 @@ if not analyzer.is_file():
 manifest_xml = subprocess.check_output([str(analyzer), "manifest", "print", str(apk)], text=True)
 manifest = ET.fromstring(manifest_xml)
 a = "{http://schemas.android.com/apk/res/android}"
+version = manifest.get(a + "versionName")
+expected_version = read_version()
+if version != expected_version:
+    raise ValueError(f"Expected APK version {expected_version}, got {version}")
+print(f"APK release version {version} verified")
 providers = manifest.findall("application/provider")
 if args.play:
     authorities = {p.get(a + "authorities") for p in providers}

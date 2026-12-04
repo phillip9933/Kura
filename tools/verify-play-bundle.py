@@ -17,7 +17,7 @@ FORBIDDEN_PERMISSIONS = {
 SCANNER_ABIS = {"arm64-v8a", "x86_64"}
 
 
-def verify_manifest(xml, expected_version_code=None):
+def verify_manifest(xml, expected_version_name, expected_version_code=None):
     manifest = ET.fromstring(xml)
     if manifest.get("package") != PLAY_PACKAGE:
         raise ValueError("Unexpected Play application ID")
@@ -28,6 +28,9 @@ def verify_manifest(xml, expected_version_code=None):
         or int(sdk.get(ANDROID + "targetSdkVersion", "0")) < 36
     ):
         raise ValueError("Expected minSdk 26 and targetSdk 36 or higher")
+    version = manifest.get(ANDROID + "versionName")
+    if version != expected_version_name:
+        raise ValueError(f"Expected Play version {expected_version_name}, got {version}")
     code = int(manifest.get(ANDROID + "versionCode", "0"))
     if code < 1:
         raise ValueError("Missing Android version code")
@@ -58,7 +61,7 @@ def verify_manifest(xml, expected_version_code=None):
         authorities.add(authority)
     if not {f"{PLAY_PACKAGE}.files", f"{PLAY_PACKAGE}.attachments"} <= authorities:
         raise ValueError("Missing package-specific file or attachment provider")
-    print(f"Offline release package verified, version code {manifest.get(ANDROID + 'versionCode')}")
+    print(f"Offline release package verified, version {version} ({code})")
 
 
 def verify_archive(bundle):
@@ -83,6 +86,8 @@ def verify_alignment(config):
 
 
 def main():
+    from release_version import read_version
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundletool", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
@@ -93,7 +98,7 @@ def main():
     subprocess.run([*run, "validate", bundle], check=True)
     verify_manifest(subprocess.check_output(
         [*run, "dump", "manifest", bundle, "--module=base"], text=True
-    ), args.expected_version_code)
+    ), read_version(), args.expected_version_code)
     verify_alignment(subprocess.check_output([*run, "dump", "config", bundle], text=True))
     verify_archive(args.bundle)
     print("Unsigned enhanced-scanner bundle and 16 KiB packaging request verified")

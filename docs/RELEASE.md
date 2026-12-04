@@ -1,5 +1,31 @@
 # Release tooling
 
+## Coordinate the APK, Google Play and iPhone releases
+
+The public version comes from [release.xcconfig](../release.xcconfig).
+Change its three-part version once in a release pull request. Keep the
+Android version code and the iPhone build number separate. Increment each
+when its distribution service needs a new build. Check the highest uploaded
+code in Play Console, including draft tracks. See the
+[Play candidate guide](PLAY_CANDIDATE.md) and [TestFlight guide](../ios/TESTFLIGHT.md).
+
+1. Include the current direct APK, Play, and iPhone source changes in the
+   candidate. Record the commit and the public version. If an APK already
+   exists for that version, verify its embedded version and retain its original
+   identity and checksum.
+2. Run the unsigned APK, Play bundle, iPhone archive, and simulator checks on
+   the release commit. The packaging checks compare the version inside each
+   artifact with the shared file. Review the test and security results before
+   signing. Keep the package identifiers and signing identities for each channel.
+3. Sign and upload the verified store builds. Check the public version and the
+   platform build number in each console. Use the existing Google Play test
+   track for beta releases. For Apple, select **Manually release this version**
+   and verify that the setting is saved when you select a replacement build.
+   A TestFlight upload alone does not replace an App Review submission.
+4. Record each store's review state and verify the listing after the owner
+   authorizes publication. Store approval and public availability can occur at
+   different times.
+
 ## Android 2.2.0 / 123 — published 7 November 2026
 
 [Kura 2.2.0](https://github.com/phillip9933/Kura/releases/tag/v2.2.0) is the

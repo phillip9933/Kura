@@ -620,9 +620,16 @@
       isa = PBXBuildFile;
       fileRef = 0CD01F43D6AA4984EEDE731B;
     };
+    8D708EBD6DE57A3AC8229001 = {
+      isa = PBXFileReference;
+      lastKnownFileType = text.xcconfig;
+      path = Kura.xcconfig;
+      sourceTree = SOURCE_ROOT;
+    };
     CAF85B0888D78F1F83771A07 = {
       isa = PBXGroup;
       children = (
+        8D708EBD6DE57A3AC8229001,
         17D6301DD9037164007DFE58,
         6A35BFF03CF068C92316E049,
         BDF04F4A46D1AEC52B35B336,
@@ -638,6 +645,7 @@
     };
     7607E060366236497909AD63 = {
       isa = XCBuildConfiguration;
+      baseConfigurationReference = 8D708EBD6DE57A3AC8229001;
       buildSettings = {
         IPHONEOS_DEPLOYMENT_TARGET = 16.0;
         SDKROOT = iphoneos;
@@ -655,6 +663,7 @@
     };
     0CC31A010A9EAFED2597BEBC = {
       isa = XCBuildConfiguration;
+      baseConfigurationReference = 8D708EBD6DE57A3AC8229001;
       buildSettings = {
         IPHONEOS_DEPLOYMENT_TARGET = 16.0;
         SDKROOT = iphoneos;
@@ -690,8 +699,6 @@
         INFOPLIST_KEY_UILaunchScreen_Generation = YES;
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-        CURRENT_PROJECT_VERSION = 1;
-        MARKETING_VERSION = 0.1.0;
         LD_RUNPATH_SEARCH_PATHS = (
           "$(inherited)",
           "@executable_path/Frameworks"
@@ -705,7 +712,6 @@
         ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
         PRODUCT_NAME = Kura;
         KURA_BUNDLE_ID = app.kura.wallet;
-        KURA_BUILD_NUMBER = 1;
         KURA_SIGNING_STYLE = Automatic;
         KURA_SIGNING_IDENTITY = "Apple Development";
         PRODUCT_BUNDLE_IDENTIFIER = "$(KURA_BUNDLE_ID)";
@@ -720,8 +726,6 @@
         INFOPLIST_KEY_UILaunchScreen_Generation = YES;
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-        CURRENT_PROJECT_VERSION = "$(KURA_BUILD_NUMBER)";
-        MARKETING_VERSION = 0.1.0;
         LD_RUNPATH_SEARCH_PATHS = (
           "$(inherited)",
           "@executable_path/Frameworks"
